@@ -58,28 +58,28 @@ L'ensemble prendra place dans un **mini rack 10"** imprimé en 3D au fablab de l
 
 ## 📑 Sommaire
 
-| Chapitre | Statut |
-|---|---|
-| [🔥 Firewall — OPNsense](#-firewall--opnsense) | En cours |
-| 🔀 Switch et VLAN | 🕓 |
-| 📶 Wi-Fi — OpenWrt | 🕓 |
-| 🖥️ Proxmox | 🕓 |
-| 🧩 Services | 🕓 |
-| 🗄️ Rack | 🕓 |
+| Chapitre                                       | Statut    |
+| ---------------------------------------------- | --------- |
+| [🔥 Firewall — OPNsense](#-firewall--opnsense) | ✅ Terminé |
+| [🔀 Switch et VLAN](#-switch-et-vlan)          | 🕓        |
+| 📶 Wi-Fi — OpenWrt                             | 🕓        |
+| 🖥️ Proxmox                                    | 🕓        |
+| 🧩 Services                                    | 🕓        |
+| 🗄️ Rack                                       | 🕓        |
 
 ---
 
 ## 💰 Budget
 
-| Chapitre | Montant | Détail |
-|---|---|---|
-| 🔥 Firewall | 70 € | ThinkCentre M710q (55 €) ✅ + adaptateur USB-A → RJ45 (15 €) |
-| 🔀 Switch et VLAN | *à compléter* | |
-| 📶 Wi-Fi | *à compléter* | |
-| 🖥️ Proxmox | 15 € | Adaptateur USB-C → RJ45 (15 €) |
-| 🧩 Services | *à compléter* | |
-| 🗄️ Rack | *à compléter* | |
-| **Total** | **85 €** | *mis à jour au fil du projet* |
+| Chapitre          | Montant       | Détail                                                    |
+| ----------------- | ------------- | --------------------------------------------------------- |
+| 🔥 Firewall       | 70 €          | ThinkCentre M710q (55 €) + adaptateur USB-A → RJ45 (15 €) |
+| 🔀 Switch et VLAN | 30 €          | TP-Link TL-SG608E (30 €)                                  |
+| 📶 Wi-Fi          | *à compléter* |                                                           |
+| 🖥️ Proxmox       | 15 €          | Adaptateur USB-C → RJ45 (15 €)                            |
+| 🧩 Services       | *à compléter* |                                                           |
+| 🗄️ Rack          | *à compléter* |                                                           |
+| **Total**         | **115 €**     | *mis à jour au fil du projet*                             |
 
 ---
 
@@ -256,6 +256,8 @@ ZFS a été retenu pour deux raisons concrètes : la **résistance aux coupures 
 
 Le port 5 est un filet de sécurité : en cas d'erreur de filtrage bloquant l'accès à l'administration, un poste branché sur ce port se retrouve directement dans le VLAN Management.
 
+Le VLAN 1, VLAN par défaut du switch, a été retiré du trunk. Les choix correspondants (VLAN 999 « trou noir », ports libres désactivés) sont expliqués dans le chapitre [Switch et VLAN](#-switch-et-vlan).
+
 **Matrice des flux.** Tout est interdit par défaut, seul le strict nécessaire est autorisé (principe du moindre privilège) :
 
 | Source ↓ / Destination → | Management | LAN | IoT | Services | Lab | Internet |
@@ -268,6 +270,8 @@ Le port 5 est un filet de sécurité : en cas d'erreur de filtrage bloquant l'ac
 | **Lab** | ❌ | ❌ | ❌ | ❌ | — | ❌ (règle temporaire activée à la demande) |
 
 Tous les VLAN peuvent en outre interroger OPNsense pour la résolution DNS et la synchronisation de l'heure (NTP), et rien d'autre sur le firewall.
+
+**L'administration d'OPNsense** passe par une adresse unique, `10.0.10.1`, joignable depuis le VLAN Management et depuis le poste d'administration. L'interface web ne répond sur aucune autre adresse interne, à l'exception de l'accès de secours décrit dans le chapitre [Switch et VLAN](#-switch-et-vlan).
 
 **Le poste d'administration.** L'ordinateur portable personnel sert de poste d'administration depuis le LAN, **uniquement en filaire**. Une **réservation DHCP** associe l'adresse MAC de la carte Ethernet de son hub USB-C (puce ASIX) à une adresse fixe, `10.0.20.50`, et une règle de filtrage autorise uniquement cette adresse à joindre le VLAN Management. L'adresse MAC appartenant au hub et non au portable, la réservation suit le hub : en cas de changement de hub, elle doit être mise à jour. En Wi-Fi, le portable reçoit une adresse dynamique ordinaire et n'a aucun accès à l'administration. Exiger un câble réduit encore la surface d'attaque : aucun accès d'administration ne transite par les ondes.
 
@@ -436,15 +440,15 @@ Le durcissement consiste à **réduire la surface d'attaque** du firewall : ferm
  
 **A. D'où : l'accès à l'administration** (*System → Settings → Administration*)
  
-| Réglage | Valeur | Justification |
-|---|---|---|
-| Protocole de l'interface web | HTTPS | Les échanges sont chiffrés, mot de passe compris |
-| Port | 443 (inchangé) | Changer de port relève de la sécurité par l'obscurité et n'apporte rien de réel |
-| Expiration de session | 30 minutes | Une session oubliée se ferme d'elle-même |
-| *Listen interfaces* | **LAN uniquement** | L'interface d'administration n'est jamais exposée côté WAN. Elle passera ensuite sur le VLAN 10 Management |
-| *DNS rebind check* | Activé | Protège contre une attaque qui utilise le navigateur pour atteindre l'interface |
-| SSH | **Désactivé** | Inutile pour l'instant : un service fermé ne peut pas être attaqué |
-| Menu de la console | **Protégé par mot de passe** | Un clavier branché sur le Tiny ne donne plus accès au menu sans authentification |
+| Réglage                      | Valeur                       | Justification                                                                                                                                                                                                                                                          |
+| ---------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Protocole de l'interface web | HTTPS                        | Les échanges sont chiffrés, mot de passe compris                                                                                                                                                                                                                       |
+| Port                         | 443 (inchangé)               | Changer de port relève de la sécurité par l'obscurité et n'apporte rien de réel                                                                                                                                                                                        |
+| Expiration de session        | 30 minutes                   | Une session oubliée se ferme d'elle-même                                                                                                                                                                                                                               |
+| *Listen interfaces*          | **LAN et MANAGEMENT**        | L'interface d'administration n'est jamais exposée côté WAN. Initialement limitée au LAN, elle écoute aussi sur le VLAN 10 Management depuis la mise en place du switch ; le LAN est conservé comme accès de secours (voir chapitre [Switch et VLAN](#-switch-et-vlan)) |
+| *DNS rebind check*           | Activé                       | Protège contre une attaque qui utilise le navigateur pour atteindre l'interface                                                                                                                                                                                        |
+| SSH                          | **Désactivé**                | Inutile pour l'instant : un service fermé ne peut pas être attaqué                                                                                                                                                                                                     |
+| Menu de la console           | **Protégé par mot de passe** | Un clavier branché sur le Tiny ne donne plus accès au menu sans authentification                                                                                                                                                                                       |
  
 La règle *anti-lockout*, qui empêche de se bloquer soi-même hors de l'interface depuis le LAN, a été conservée.
  
@@ -526,10 +530,10 @@ Les sous-interfaces VLAN cohabitent avec l'interface non étiquetée d'origine s
 | Interfaces | Les six VLAN et le LAN temporaire | **Jamais le WAN** : un serveur DHCP ne doit pas distribuer d'adresses côté Internet |
 | *DHCP register firewall rules* | Activé | Crée automatiquement les règles autorisant le DHCP, tout le reste étant bloqué par défaut |
 
-**La réservation du poste d'administration.** Dans *Dnsmasq → Hosts*, l'adresse MAC de la carte Ethernet du hub USB-C est associée à `10.0.20.50` (voir section 3.7).
+**La réservation du poste d'administration.** Dans *Dnsmasq → Hosts*, l'adresse MAC de la carte Ethernet du hub USB-C est associée à `10.0.20.50` (voir section 3.7). L'adresse MAC doit être saisie au format `aa:bb:cc:dd:ee:ff`, avec des deux-points : au format de Windows, avec des tirets, la réservation est ignorée sans aucun message d'erreur (voir chapitre [Switch et VLAN](#-switch-et-vlan), section 6).
 
 > [!NOTE]
-> Ces réglages ne peuvent pas encore être testés : le poste d'administration est branché directement sur `em0`, sans étiquette VLAN. Les tests auront lieu une fois le switch configuré avec son trunk. En l'absence de règles de filtrage sur les nouveaux VLAN, tout y est bloqué par défaut, à l'exception du DHCP.
+> Ces réglages ont été testés une fois le switch configuré avec son trunk : voir le chapitre [Switch et VLAN](#-switch-et-vlan), section 5.5. Seuls les accès d'administration sont ouverts pour l'instant. La matrice des flux complète (DNS, NTP, accès à Internet, flux entre VLAN) fera l'objet de la section 5.9.
 
 ### 6. Problèmes rencontrés et solutions
 
@@ -586,23 +590,423 @@ C'est le principal problème rencontré sur ce chapitre. Sa résolution a suivi 
 - **Séparer l'identité de la preuve.** Un compte nominatif dit *qui* administre, la double authentification *prouve* que c'est bien lui. Les deux répondent à des besoins différents : la traçabilité et l'authentification forte.
 - **Toujours tester avant de verrouiller.** Le TOTP a été validé avec le testeur intégré puis dans une fenêtre privée avant de désactiver l'ancienne méthode, en gardant la console physique comme accès de secours.
 - **Toujours prévoir le retour arrière.** Chaque étape risquée (bascule, mises à jour) est préparée avec un moyen de revenir en arrière : plan de retour pour la Freebox, snapshots ZFS, exports de configuration.
-- **Réduire la surface d'attaque avant de la protéger.** Le meilleur service à sécuriser est celui qui n'est pas exposé : interface d'administration limitée au LAN, SSH fermé.
-- **Séparer l'identité de la preuve.** Un compte nominatif dit *qui* administre, la double authentification *prouve* que c'est bien lui. Les deux répondent à des besoins différents : la traçabilité et l'authentification forte.
-- **Toujours tester avant de verrouiller.** Le TOTP a été validé avec le testeur intégré puis dans une fenêtre privée avant de désactiver l'ancienne méthode, en gardant la console physique comme accès de secours.
  
 ---
  
 ### 8. Perspectives 🔭
  
+| Évolution                               | Description                                                                                                                                                                           | Point d'attention                                                                                                                                                                 |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Suricata**                            | IDS (*Intrusion Detection System*, qui détecte et alerte) dans un premier temps, puis IPS (*Intrusion Prevention System*, qui bloque en temps réel) si les performances le permettent | Avec 2 cœurs, la charge CPU est à surveiller avant de passer en IPS                                                                                                               |
+| **WireGuard**                           | VPN pour accéder au homelab à distance de façon sécurisée                                                                                                                             | Bénéficie de l'AES-NI du processeur et de l'IPv4 fullstack                                                                                                                        |
+| **Unbound**                             | Résolveur DNS intégré à OPNsense, utilisé comme serveur amont d'AdGuard/Pi-hole ou comme secours si le nœud Proxmox tombe                                                             | Évite que tout l'appartement perde la résolution DNS en cas de panne de Proxmox                                                                                                   |
+| **IPv6**                                | Mise en service de l'IPv6 derrière la Freebox en bridge                                                                                                                               | Nécessite une délégation de préfixe configurée côté Freebox                                                                                                                       |
+| **Suppression du contournement `cdce`** | Revenir au pilote `axge` si le bug n° 267514 est corrigé dans une future version de FreeBSD                                                                                           | Vérifier les notes de version d'OPNsense. Le contournement fonctionne bien en attendant                                                                                           |
+| **Passage au 2,5 Gbps**                 | Exploiter pleinement le débit de la Freebox Pop                                                                                                                                       | Il faudrait faire évoluer ensemble la carte réseau LAN, le switch et le CPU du firewall                                                                                           |
+| **Autorité de certification interne**   | Créer une autorité de certification sur OPNsense (*System → Trust*), émettre un certificat pour l'interface web et importer l'autorité dans les postes d'administration               | Supprime l'avertissement « Non sécurisé » du navigateur. Le chiffrement est déjà actif : seule l'identité du serveur n'est pas validée automatiquement                            |
+| **SSH par clé**                         | Réactiver SSH sur le réseau de management uniquement, authentification par clé ed25519, connexion root et mots de passe interdits                                                     | Permet le copier-coller des commandes sans rouvrir de surface d'attaque significative                                                                                             |
+| **Relais mDNS**                         | Permettre la diffusion depuis un téléphone (Chromecast, AirPlay) vers une TV placée dans un autre VLAN                                                                                | Ces protocoles fonctionnent uniquement à l'intérieur d'un même réseau : un relais mDNS (plugin OPNsense) est nécessaire pour les faire traverser les VLAN. Inutile pour l'instant |
+| **VPN d'administration**                | N'autoriser l'accès à l'administration qu'à travers un tunnel WireGuard, même depuis le LAN                                                                                           | La clé privée, stockée sur le poste, identifie la machine elle-même, et non plus seulement la carte réseau du hub comme le fait la réservation DHCP                               |
+
+---
+
+## 🔀 Switch et VLAN
+
+
+### 1. En bref
+
+Le switch relie le firewall au reste de l'appartement et distribue les VLAN aux équipements. Il s'agit d'un **TP-Link TL-SG608E**, un switch 8 ports Gigabit de la gamme *Easy Smart*, compatible 802.1Q, acheté 30 €. Il est relié à OPNsense par un **trunk** sur le port 1 et distribue les six VLAN du plan d'adressage. Les trames non étiquetées qui arrivent du firewall sont isolées dans un **VLAN « trou noir »**, et les ports libres sont désactivés. Toute la configuration a été menée **sans jamais perdre l'accès à l'administration**, grâce à une méthode en quatre étapes. Un test a révélé une limite matérielle : l'interface d'administration du switch répond dans **tous** les VLAN. Elle a été mesurée, documentée et assumée.
+
+---
+
+### 2. Besoin et notions clés
+
+#### 2.1 Pourquoi un switch manageable
+
+En Router-on-a-Stick (section 3.5 du chapitre Firewall), le Tiny ne possède qu'un seul port côté réseau interne, `em0`, qui transporte les six VLAN sur un même câble. Il faut ensuite un équipement capable de **lire les étiquettes VLAN** et de **distribuer chaque VLAN aux bons ports** : le poste filaire dans le VLAN 20, le lab dans le VLAN 60, le point d'accès Wi-Fi avec plusieurs VLAN à la fois.
+
+Un switch ordinaire, dit « non manageable », ne sait pas affecter un port à un VLAN. Tous les appareils branchés dessus se retrouveraient dans le même réseau, et la segmentation n'existerait plus qu'en théorie. D'où le choix d'un switch **manageable**, compatible avec la norme **802.1Q**, qui définit les étiquettes VLAN.
+
+#### 2.2 Étiqueté, non étiqueté, non membre : ce qui sort d'un port
+
+Pour chaque VLAN, le switch demande ce que fait chaque port. Ces trois réglages décident de ce qui **sort** d'un port :
+
+| Réglage | Effet en sortie | Pour quels appareils |
+|---|---|---|
+| **Tagged** (étiqueté) | La trame sort **avec** son étiquette de VLAN | Les appareils qui comprennent les VLAN : OPNsense, Proxmox, le point d'accès Archer C7 |
+| **Untagged** (non étiqueté) | La trame sort **sans** étiquette | Les appareils qui ignorent les VLAN : un PC, une imprimante |
+| **Not Member** (non membre) | Le VLAN ne passe pas par ce port | — |
+
+L'étiquette 802.1Q est un champ ajouté dans l'en-tête de la trame Ethernet, qui contient notamment le numéro du VLAN.
+
+**À retenir :** l'étiquette sert à **transporter plusieurs VLAN sur un même câble**. On en a besoin vers les appareils qui gèrent plusieurs VLAN, et elle disparaît en sortie vers ceux qui n'en gèrent qu'un.
+
+#### 2.3 Le PVID : ce qui entre sans étiquette
+
+Le **PVID** (*Port VLAN ID*) est le VLAN attribué aux trames qui **entrent sans étiquette** sur un port. Une trame étiquetée annonce elle-même son VLAN. Une trame sans étiquette n'annonce rien, et c'est le PVID qui décide où elle va.
+
+Exemple : le poste filaire branché sur le port 4 ne sait rien des VLAN et envoie des trames sans étiquette. Le PVID du port 4 vaut 20 : le switch les range dans le VLAN 20.
+
+> [!IMPORTANT]
+> **Piège classique sur ces switchs :** un port *access* doit être à la fois **Untagged** dans son VLAN **et** avoir ce VLAN pour PVID. Le premier réglage gère ce qui sort, le second ce qui entre. Avec un seul des deux, le trafic ne passe que dans un sens.
+
+#### 2.4 Le trajet d'une trame
+
+**Premier exemple : le poste filaire demande une page web.**
+
+```mermaid
+flowchart LR
+    PC["Poste filaire"] -->|"sans étiquette"| P4["Port 4<br/>PVID 20"]
+    P4 -->|"rangée dans<br/>le VLAN 20"| P1["Port 1<br/>trunk"]
+    P1 -->|"étiquette 20"| FW["OPNsense<br/>interface USERS"]
+```
+
+1. Le PC ne connaît pas les VLAN : sa trame arrive **sans étiquette** sur le port 4.
+2. Le PVID du port 4 vaut 20 : le switch la range dans le **VLAN 20**.
+3. Pour la faire monter vers OPNsense, il l'envoie par le port 1, membre **étiqueté** du VLAN 20 : la trame part avec l'étiquette « 20 ».
+4. OPNsense lit l'étiquette et remet la trame à son interface **USERS** (`vlan0.20`), qui applique ses règles de filtrage.
+5. La réponse redescend étiquetée 20 par le port 1. Le switch la renvoie sur le port 4, où le VLAN 20 sort **sans étiquette** : le PC reçoit une trame normale, sans jamais avoir su qu'il était dans un VLAN.
+
+**Deuxième exemple : un objet connecté en Wi-Fi** (configuration du point d'accès prévue dans le chapitre Wi-Fi).
+
+```mermaid
+flowchart LR
+    IOT["Objet connecté<br/>SSID IoT"] -.->|"Wi-Fi"| AP["Archer C7"]
+    AP -->|"étiquette 30"| P3["Port 3<br/>trunk"]
+    P3 -->|"étiquette 30"| P1["Port 1<br/>trunk"]
+    P1 -->|"étiquette 30"| FW["OPNsense<br/>interface IOT"]
+```
+
+Cette fois, c'est le point d'accès qui pose l'étiquette : il sait quel SSID l'objet utilise et étiquette la trame avec le VLAN 30. La trame garde son étiquette jusqu'au port 1, puis arrive dans l'interface IOT d'OPNsense. Elle ne peut jamais atterrir sur le port 4 : le VLAN 30 n'y passe pas.
+
+#### 2.5 Un switch de couche 2 avec une adresse IP
+
+Le switch est un équipement de **couche 2** : il commute des trames selon leur adresse MAC et leur VLAN, sans jamais router de paquets entre réseaux IP. Il faut distinguer deux plans :
+
+- le **plan de données**, qui commute le trafic des utilisateurs, entièrement en couche 2 ;
+- le **plan de gestion**, c'est-à-dire l'interface web servie par le processeur du switch. Il possède sa propre **pile IP** et une **adresse de gestion**, ici `10.0.10.2/24`.
+
+Du point de vue du réseau, le plan de gestion se comporte comme un **hôte** raccordé au switch. Sa **passerelle par défaut** (`10.0.10.1`) ne lui sert qu'à joindre les réseaux distants : elle lui permet de répondre au poste d'administration en `10.0.20.50`, en renvoyant ses réponses vers OPNsense. Elle ne transforme pas le switch en routeur. Le routage entre VLAN reste entièrement assuré par OPNsense (Router-on-a-Stick).
+
+Un **switch de couche 3** fonctionne différemment : il dispose d'une interface IP par VLAN (SVI, *Switch Virtual Interface*) et route lui-même le trafic entre VLAN.
+
+Sur un switch d'entreprise, l'interface de gestion est rattachée à un **VLAN de management** précis. Sur le TL-SG608E, ce rattachement n'est pas configurable : la section 5.4 mesure ce que ça implique.
+
+#### 2.6 Comment le poste d'administration joint le Management
+
+Le poste d'administration (`10.0.20.50`, VLAN 20) et l'interface d'OPNsense (`10.0.10.1`, VLAN 10) ne sont pas dans le même réseau. Le poste ne lui parle donc pas directement : il passe par sa **passerelle**, qui est OPNsense lui-même.
+
+1. Le poste veut joindre `10.0.10.1`. Il compare les deux adresses avec son masque `/24` et constate que `10.0.10.x` n'est pas son réseau `10.0.20.x`.
+2. Il envoie donc le paquet à sa passerelle, `10.0.20.1`, l'adresse d'OPNsense dans le VLAN 20.
+3. Le paquet traverse le switch dans le VLAN 20, monte par le trunk avec l'étiquette 20, et **entre dans OPNsense par l'interface USERS**.
+4. OPNsense constate que `10.0.10.1` est une de ses propres adresses. Avant de répondre, il applique les **règles de l'interface USERS**, celle par laquelle le paquet est entré.
+5. La réponse repart par le même chemin.
+
+Le paquet n'a jamais voyagé dans le VLAN 10 : il est entré par le VLAN 20, et c'est le firewall qui a décidé de le laisser passer. Pour joindre le **switch** (`10.0.10.2`), le principe est le même, mais OPNsense **route** cette fois le paquet vers le VLAN 10 après avoir appliqué la règle. Le switch répond via sa propre passerelle, `10.0.10.1`.
+
+Depuis le **port 5** (secours), le poste reçoit une adresse en `10.0.10.x` : il est dans le même réseau que `10.0.10.1` et `10.0.10.2`, et leur parle directement, sans passerelle. OPNsense applique alors les règles de l'interface MANAGEMENT.
+
+> [!IMPORTANT]
+> **OPNsense filtre à l'entrée.** Une règle se pose sur l'interface par laquelle le trafic *arrive*, pas sur celle vers laquelle il va.
+
+---
+
+### 3. Choix et alternatives écartées
+
+#### 3.1 Le modèle : TL-SG608E
+
+Le TL-SG608E appartient à la gamme *Easy Smart* de TP-Link, l'entrée de gamme des switchs manageables. Il offre ce dont le projet a besoin : 8 ports Gigabit, des VLAN 802.1Q avec un PVID par port, une interface web, et la possibilité de désactiver un port. Avec 6 ports utilisés, il laisse 2 ports de marge.
+
+Les gammes supérieures (switchs *Smart*, ou administrés par un contrôleur) ajoutent notamment un **VLAN de management configurable**, l'administration en **HTTPS** et des comptes utilisateurs personnalisés. Elles ont été écartées pour leur prix : pour apprendre et mettre en œuvre les VLAN 802.1Q, l'entrée de gamme suffit, à condition d'en connaître les limites.
+
+#### 3.2 Les limites de la gamme Easy Smart
+
+| Limite                                     | Conséquence                                                                                                                 | Compensation                                                                               |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Identifiant `admin` imposé, non modifiable | Un attaquant connaît déjà la moitié des identifiants (le même argument que contre `root`, section 5.7 du chapitre Firewall) | Mot de passe long et unique, stocké dans le gestionnaire de mots de passe                  |
+| Interface web en **HTTP uniquement**       | Le mot de passe circule en clair sur le réseau                                                                              | Administration uniquement en filaire, depuis le port 5 ou depuis le poste d'administration |
+| **VLAN de management non configurable**    | L'interface d'administration répond dans tous les VLAN (mesuré en section 5.4)                                              | Voir section 5.4                                                                           |
+| Firmware d'usine (`1.0.0 Build 20221015`)  | Aucune version plus récente n'était publiée pour ce modèle au moment de la configuration                                    | Surveiller la page de support TP-Link (version matérielle V6)                              |
+
+#### 3.3 Une adresse IP fixe pour le switch
+
+Par défaut, le switch demande son adresse à un serveur DHCP, et prend `192.168.0.1` s'il n'en trouve pas. Le DHCP a été désactivé au profit d'une **adresse fixe**, `10.0.10.2`, conforme au plan d'adressage (adresses fixes de `.2` à `.49` pour l'infrastructure) :
+
+- un équipement d'infrastructure doit être joignable à une adresse connue, même si le serveur DHCP est en panne ;
+- un utilisateur du forum TP-Link a constaté qu'en DHCP, l'adresse obtenue par ce modèle **changeait selon les ports actifs** : le switch obtient son adresse dans le VLAN où sa demande aboutit. Avec une adresse fixe, ce comportement disparaît.
+
+#### 3.4 Le retrait du VLAN 1 et le VLAN « trou noir »
+
+**Pourquoi retirer le VLAN 1 ?** Au déballage, tous les ports sont dans le VLAN 1, sans étiquette. C'est un VLAN fourre-tout : tout port oublié dans la configuration y tombe. Le laisser circuler sur le trunk, c'est garder un réseau que personne ne surveille. Certaines attaques, comme le *VLAN hopping* par double étiquetage, s'appuient justement sur le VLAN non étiqueté d'un trunk.
+
+**Que faire des trames sans étiquette du port 1 ?** Une fois le VLAN 1 retiré, OPNsense continue d'envoyer des trames sans étiquette sur le port 1 : celles de l'ancienne interface LAN `192.168.10.1`, notamment son serveur DHCP. Le PVID du port 1 décide où elles atterrissent :
+
+| PVID du port 1 | Conséquence | Choix |
+|---|---|---|
+| 10 | Les trames de l'ancien LAN arrivent dans le Management : deux serveurs DHCP sur le même VLAN | ❌ |
+| 1 | Comportement incertain d'un port qui n'est plus membre du VLAN de son PVID | ❌ |
+| **999**, un VLAN « trou noir » dont le port 1 est le **seul membre** | Les trames entrent dans le VLAN 999 et n'ont aucune sortie | ✅ |
+
+Un VLAN « trou noir » est une pratique courante en entreprise : on y range tout ce qui ne doit aller nulle part. Ce n'est pas un outil d'analyse : le switch jette ces trames sans rien enregistrer. L'analyse du trafic indésirable se fait sur OPNsense (journaux de filtrage, et plus tard Suricata).
+
+> [!WARNING]
+> Un VLAN « trou noir » doit n'avoir **qu'un seul membre**. Deux ports dans le même VLAN 999 pourraient communiquer entre eux : ce ne serait plus un trou noir (voir section 6).
+
+#### 3.5 Les ports libres désactivés
+
+Les ports 7 et 8 sont **désactivés** et laissés dans le VLAN 1, qui n'est plus relié à rien depuis son retrait du trunk. Un port libre et actif est une prise ouverte dans le réseau ; un port désactivé dans un VLAN isolé est doublement fermé. Un appareil branché dessus n'obtient même pas de lien (voyant éteint). C'est le même principe que le refus par défaut du firewall : **fermé tant qu'on n'a pas décidé d'ouvrir**. Pour utiliser un de ces ports, il suffira de l'activer et de lui attribuer un VLAN.
+
+#### 3.6 L'ancienne interface LAN, conservée comme accès de secours
+
+Côté OPNsense, l'interface LAN (`192.168.10.1`, non étiquetée sur `em0`) a été conservée. Grâce au VLAN 999, plus rien ne l'atteint à travers le switch : elle n'est joignable qu'en **débranchant le trunk et en branchant un PC directement sur `em0`**. Elle devient ainsi un accès de secours physique, en complément de la console du Tiny, sans rien exposer sur le réseau.
+
+---
+
+### 4. Achat
+
+| Élément                                               | Prix     |
+| ----------------------------------------------------- | -------- |
+| TP-Link TL-SG608E (switch Easy Smart 8 ports Gigabit) | 30 €     |
+| **Total**                                             | **30 €** |
+
+<!-- Photos à ajouter (flouter l'adresse MAC sur l'étiquette) :
+![Le TL-SG608E](photos/switch/tl-sg608e.jpg)
+-->
+
+**Identification du matériel.** L'étiquette sous le switch indique `UN/6.0` : **UN** désigne la version « universelle », vendue en Europe, et **6.0** la version matérielle (V6). C'est cette version qu'il faut sélectionner sur la page de support TP-Link pour toute mise à jour.
+
+### 5. Mise en œuvre
+
+> Procédure détaillée, pas à pas (en anglais) : [docs/03-switch-tl-sg608e.md](docs/03-switch-tl-sg608e.md)
+
+#### 5.1 Méthode en quatre étapes
+
+Le risque principal n'était pas sur le switch, mais sur OPNsense : l'accès d'administration passait par des trames **sans étiquette** (`192.168.10.1`), qui disparaissent du trunk au moment du retrait du VLAN 1. La règle suivie à chaque étape : **un chemin d'accès qui fonctionne doit toujours exister**, et un nouvel accès est testé avant que l'ancien soit retiré.
+
+| Étape                                   | Description                                                                | Accès conservé pendant l'étape                             |
+| --------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| **1. Préparer OPNsense**                | Ouvrir un accès d'administration par le VLAN 10, sans toucher à l'existant | Accès LAN d'origine, inchangé                              |
+| **2. Configurer le switch hors réseau** | Switch relié uniquement au PC                                              | Le switch n'est relié à rien : aucun risque pour le réseau |
+| **3. Brancher et tester**               | Switch relié à OPNsense, nouveaux accès testés                             | Pont temporaire du VLAN 1 (ports 1 et 7) vers l'ancien LAN |
+| **4. Retirer le VLAN 1**                | Trou noir, ports libres désactivés                                         | Port 5 et poste d'administration, validés à l'étape 3      |
+
+Autre précaution : administrer **depuis un port qu'on ne modifie pas**. Pendant l'étape 2, le PC était branché sur le port 8, laissé intact ; pendant l'étape 4, sur le port 5.
+
+#### 5.2 Étape 1 : préparer OPNsense
+
+**Point de retour.** Snapshot ZFS `pre-switch` et export chiffré de la configuration, avant toute modification.
+
+**L'écoute de l'interface web.** *Listen interfaces* passe de « LAN » à « **LAN et MANAGEMENT** » (*System → Settings → Administration*). USERS n'est volontairement **pas** sélectionnée : ce réglage ne dit pas *par où* le trafic peut arriver, mais *à quelles adresses* l'interface répond. Le poste d'administration, qui arrive par le VLAN 20, peut demander `10.0.10.1` ; ce sont les règles de filtrage qui décident s'il y a droit.
+
+**Les alias** (*Firewall → Aliases*) donnent un nom aux adresses : les règles deviennent lisibles, et une adresse se modifie en un seul endroit.
+
+| Nom | Type | Contenu | Description |
+|---|---|---|---|
+| `poste_admin` | Host(s) | `10.0.20.50` | Portable d'administration (hub USB-C, filaire) |
+| `switch_mgmt` | Host(s) | `10.0.10.2` | Interface web du TL-SG608E |
+
+**Les règles d'administration** (*Firewall → Rules*), toutes en *Pass*, sens entrant, IPv4, TCP, et **journalisées** :
+
+| Interface | Source | Destination | Port | Description |
+|---|---|---|---|---|
+| MANAGEMENT | MANAGEMENT net | MANAGEMENT address | HTTPS (443) | Admin OPNsense depuis le VLAN 10 (secours, port 5) |
+| USERS | `poste_admin` | MANAGEMENT address | HTTPS (443) | Admin OPNsense depuis le poste d'administration |
+| USERS | `poste_admin` | `switch_mgmt` | HTTP (80) | Admin du switch depuis le poste d'administration |
+
+*MANAGEMENT address* désigne uniquement `10.0.10.1`, alors que *This Firewall* couvrirait toutes les adresses d'OPNsense, `10.0.20.1` comprise. Aucune règle n'est nécessaire entre le port 5 et le switch : ils sont dans le même VLAN et se parlent directement.
+
+**Deux conditions pour atteindre l'interface web.** L'interface doit **écouter** sur l'adresse demandée, et une **règle** doit autoriser la source sur l'interface d'arrivée. Résultat vérifié pendant les tests :
+
+| Depuis | `192.168.10.1` | `10.0.10.1` | `10.0.20.1` |
+|---|---|---|---|
+| Ancien LAN (port 7, pendant la migration) | ✅ | ✅ La règle « LAN to any » autorise tout | ❌ |
+| Management (port 5) | ❌ La règle n'autorise que *MANAGEMENT address* | ✅ | ❌ |
+| Poste d'administration (`10.0.20.50`, port 4) | ❌ Aucune règle | ✅ | ❌ |
+
+La colonne `10.0.20.1` est entièrement rouge pour une autre raison : l'interface web n'écoute pas sur USERS. Même une règle qui l'autoriserait ne servirait à rien. **L'écoute choisit les portes, les règles choisissent qui peut les franchir.**
+
+#### 5.3 Étape 2 : configuration du switch hors réseau
+
+**Première connexion.** Le switch est alimenté et relié uniquement au PC, sur le port 8. Sans serveur DHCP, il prend l'adresse `192.168.0.1` au bout d'une à deux minutes ; le PC reçoit une adresse fixe dans le même réseau (`192.168.0.10/24`, sans passerelle). Connexion à `http://192.168.0.1` : HTTPS n'existe pas sur ce modèle. L'identifiant `admin` n'étant pas modifiable, seul le mot de passe a été changé.
+
+**Adresse IP définitive** (*System → IP Setting*) :
+
+| Champ | Valeur |
+|---|---|
+| DHCP | Disable |
+| IP Address | `10.0.10.2` |
+| Subnet Mask | `255.255.255.0` |
+| Default Gateway | `10.0.10.1` |
+
+Après validation, le switch change d'adresse et la page cesse de répondre. Le PC prend alors l'adresse `10.0.10.200/24`, choisie **en dehors de toutes les plages** du plan d'adressage pour éviter tout conflit futur.
+
+**Les VLAN** (*VLAN → 802.1Q VLAN*, après activation du mode 802.1Q). Les noms reprennent ceux d'OPNsense, pour que les deux équipements parlent la même langue :
+
+| VLAN | Nom | P1 | P2 | P3 | P4 | P5 | P6 | P7 | P8 |
+|---|---|---|---|---|---|---|---|---|---|
+| 10 | MANAGEMENT | T | U | U | – | U | – | – | – |
+| 20 | USERS | T | – | T | U | – | – | – | – |
+| 30 | IOT | T | – | T | – | – | – | – | – |
+| 40 | GUEST | T | – | T | – | – | – | – | – |
+| 50 | SERVICES | T | T | – | – | – | – | – | – |
+| 60 | LAB | T | T | – | – | – | U | – | – |
+
+*T = Tagged (étiqueté), U = Untagged (non étiqueté), – = Not Member.* C'est le tableau des ports de la section 3.7 du chapitre Firewall, lu VLAN par VLAN au lieu de port par port.
+
+**Les PVID** (*VLAN → 802.1Q PVID Setting*) :
+
+| Port | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| PVID | 1 *(999 à l'étape 4)* | 10 | 10 | 20 | 10 | 60 | 1 | 1 |
+
+**L'ordre compte :** créer les VLAN, régler les PVID, puis seulement retirer les ports 2 à 6 du VLAN 1. Retirer un port du VLAN qui est encore son PVID peut être refusé. À ce stade, les ports 1, 7 et 8 restaient volontairement dans le VLAN 1, pour servir de pont avec l'ancien LAN pendant l'étape 3.
+
+La configuration du switch a ensuite été sauvegardée (*System → System Tools → Backup and Restore*), puis stockée avec l'export d'OPNsense, hors du dépôt.
+
+<!-- Captures à ajouter : pages 802.1Q VLAN et PVID (flouter l'adresse MAC si la page System Info apparaît) -->
+
+#### 5.4 Le test de l'interface d'administration
+
+Un utilisateur du forum TP-Link affirmait que l'administration des switchs Easy Smart est joignable depuis n'importe quel VLAN. Pour prouver ceci passons au test.  
+
+**La méthode.** Le PC, toujours en `10.0.10.200/24`, a été branché successivement sur plusieurs ports. À chaque essai : vidage du cache ARP (`arp -d *`), pour que le PC redemande « qui a `10.0.10.2` ? » au lieu de réutiliser une réponse mémorisée, puis `ping -n 4 10.0.10.2` et ouverture de `http://10.0.10.2`.
+
+| Port | VLAN d'arrivée du PC | Attendu si l'administration était confinée | Résultat |
+|---|---|---|---|
+| 8 | 1 | Répond (référence) | ✅ Répond |
+| 5 | 10 (Management) | Répond | ✅ Répond |
+| 4 | 20 (LAN) | Ne répond pas | ⚠️ **Répond** |
+| 6 | 60 (Lab) | Ne répond pas | ⚠️ **Répond** |
+
+**Conclusion : l'interface d'administration du switch répond dans tous les VLAN.** Le comportement décrit sur le forum est confirmé sur ce matériel (V6, firmware `1.0.0 Build 20221015`), et aucun réglage ne permet de le corriger.
+
+**Ce que ça veut dire.** La séparation entre VLAN n'est **pas** remise en cause : un appareil du VLAN 30 ne peut toujours pas parler à un appareil du VLAN 10, puisque le switch ne route pas. Seule l'**interface d'administration du switch** est exposée. Pour l'atteindre, un attaquant devrait :
+
+1. être déjà dans le réseau : un objet connecté piraté, un invité sur le Wi-Fi, une machine virtuelle du lab ;
+2. modifier volontairement son adresse pour en prendre une en `10.0.10.x`. Avec son adresse normale, sa demande passe par OPNsense et elle est bloquée ;
+3. trouver le mot de passe, sachant que l'identifiant `admin` est connu d'avance.
+
+**Probabilité faible, impact fort :** prendre le contrôle du switch permettrait de modifier les VLAN et de défaire toute la segmentation.
+
+| Compensation | Effet | Statut |
+|---|---|---|
+| Mot de passe long et unique | Rend l'étape 3 très difficile | ✅ |
+| Sauvegarde de la configuration du switch | Restauration rapide en cas de modification | ✅ |
+| Isolation des clients Wi-Fi invités | Un invité ne voit pas les autres clients. Ne protège pas le switch, mais réduit l'exposition générale | Chapitre Wi-Fi |
+| Switch avec VLAN de management | Supprime le problème à la source | Perspective |
+
+**Compromis assumé :** pour un switch à 30 € destiné à apprendre les VLAN, la limite est acceptée, documentée et compensée. L'essentiel est qu'elle a été **mesurée**, plutôt que supposée à partir de la fiche produit.
+
+#### 5.5 Étape 3 : intégration et tests
+
+**Branchement.** Le port Intel du Tiny (`em0`) est relié au port 1 du switch. À chaque changement de port, le PC renouvelle son adresse (`ipconfig /release` puis `ipconfig /renew`) : Windows ne remarque pas toujours qu'il a changé de réseau.
+
+| Test | Port | Adresse obtenue | Résultat | Ce que ça prouve |
+|---|---|---|---|---|
+| A | 7 (pont VLAN 1) | `192.168.10.190` | ✅ `192.168.10.1`, `10.0.10.1` et le switch répondent | Le pont vers l'ancien LAN fonctionne : un accès sûr pour la suite |
+| B | 5 (Management) | `10.0.10.134` | ✅ `10.0.10.1` et le switch répondent ; `192.168.10.1` refusé, comme prévu | Le trunk transporte le VLAN 10, le DHCP répond, la règle MANAGEMENT et l'écoute fonctionnent |
+| C | 4 (LAN) | `10.0.20.50` (après correction, voir section 6) | ✅ `10.0.10.1` et le switch répondent ; `10.0.20.1` refusé | La réservation, le routage entre VLAN et le filtrage à l'entrée fonctionnent |
+| D | — | — | ✅ Connexions visibles dans *Firewall → Log Files → Live View* | Les règles journalisent bien chaque accès d'administration |
+
+Avant la correction de la réservation, le PC avait reçu une adresse dynamique sur le port 4, et **tout** lui était refusé : une machine quelconque du VLAN 20 ne peut pas joindre l'administration. Le test négatif a ainsi été validé, sans l'avoir prévu.
+
+Internet n'était pas accessible depuis les nouveaux VLAN pendant ces tests, et c'était voulu : seuls les accès d'administration sont ouverts. La matrice des flux complète fera l'objet de la section 5.9 du chapitre Firewall.
+
+#### 5.6 Étape 4 : retrait du VLAN 1
+
+Réalisée depuis le port 5, sur `http://10.0.10.2`, après une sauvegarde de la configuration du switch :
+
+1. création du VLAN 999 `BLACKHOLE`, avec le port 1 pour seul membre, non étiqueté ;
+2. PVID du port 1 passé à **999** : le PVID change d'abord, la sortie du VLAN vient ensuite ;
+3. retrait du port 1 du VLAN 1, qui ne contient plus que les ports 7 et 8 ;
+4. vérification immédiate : le switch et `10.0.10.1` répondent toujours depuis le port 5 ;
+5. désactivation des ports 7 et 8 (*Switching → Port Setting*).
+
+**Configuration finale :**
+
+| VLAN | Nom | Membres | Étiquetés | Non étiquetés |
+|---|---|---|---|---|
+| 1 | Default | 7-8 (désactivés) | — | 7-8 |
+| 10 | MANAGEMENT | 1-3, 5 | 1 | 2-3, 5 |
+| 20 | USERS | 1, 3-4 | 1, 3 | 4 |
+| 30 | IOT | 1, 3 | 1, 3 | — |
+| 40 | GUEST | 1, 3 | 1, 3 | — |
+| 50 | SERVICES | 1-2 | 1-2 | — |
+| 60 | LAB | 1-2, 6 | 1-2 | 6 |
+| 999 | BLACKHOLE | 1 | — | 1 |
+
+**Tests finaux :**
+
+| Port | Attendu                                      | Résultat |
+| ---- | -------------------------------------------- | -------- |
+| 5    | `10.0.10.1xx`, OPNsense et switch joignables | ✅        |
+| 4    | `10.0.20.50`, OPNsense et switch joignables  | ✅        |
+| 7    | Voyant éteint, aucune adresse                | ✅        |
+
+Les ports 2 et 3 (Proxmox et Archer C7) sont configurés mais **pas encore testés** : ils le seront dans les chapitres Proxmox et Wi-Fi, quand des appareils capables de gérer les étiquettes y seront branchés.
+
+#### 5.7 Sauvegardes
+
+| Sauvegarde | Moment |
+|---|---|
+| Snapshot ZFS `pre-switch` et export chiffré d'OPNsense | Avant l'étape 1 |
+| Configuration du switch | Après la configuration des VLAN, puis avant et après l'étape 4 |
+| Snapshot ZFS `switch-ok` et export chiffré d'OPNsense | Après les tests finaux |
+
+Tous les fichiers de configuration sont stockés hors du dépôt GitHub.
+
+### 6. Problèmes rencontrés et solutions
+
+| Problème                                                    | Cause                                                                                                                                           | Solution                                                                                                      |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Règles d'administration classées en « règles flottantes »   | Champ *Interface (rule)* laissé vide : dans OPNsense 26.7, une règle sans interface devient flottante et s'applique à **toutes** les interfaces | Interface d'arrivée renseignée sur chaque règle (MANAGEMENT ou USERS) ; *Interface (origin)* laissé sur *any* |
+| Réservation DHCP ignorée                                    | Adresse MAC saisie au format de Windows (tirets)                                                                                                | Saisie au format `aa:bb:cc:dd:ee:ff` (diagnostic détaillé ci-dessous)                                         |
+| Erreur de conception évitée : ports 7 et 8 dans le VLAN 999 | Le VLAN 999 aurait eu trois membres : un PC branché sur le port 7 réactivé aurait rejoint l'ancien LAN et sa règle « LAN to any »               | Ports libres laissés dans le VLAN 1 isolé et désactivés ; le trou noir garde un seul membre                   |
+
+**Pourquoi la règle flottante posait problème.** En flottante, la règle qui autorise `10.0.20.50` à joindre le switch s'appliquait quelle que soit l'interface d'arrivée. Un objet connecté du VLAN 30 qui se serait attribué l'adresse `10.0.20.50` serait passé. Rattachée à USERS, la même règle ne s'applique qu'au trafic qui arrive par le VLAN 20 : le trafic de l'objet connecté arrive par l'interface IOT, où aucune règle ne l'autorise.
+
+#### La réservation DHCP ignorée : diagnostic complet
+
+**1. Le symptôme.** Sur le port 4, le poste d'administration a reçu `10.0.20.134` au lieu de `10.0.20.50`. Ni OPNsense ni le switch n'étaient joignables.
+
+**2. La localisation.** L'adresse reçue était bien en `10.0.20.x` : le VLAN 20, le trunk et le DHCP fonctionnaient. Le refus d'accès était lui aussi normal, puisque `10.0.20.134` n'est pas `poste_admin`. Le problème se limitait donc à la réservation.
+
+**3. L'hypothèse.** Une réservation DHCP associe une adresse MAC à une adresse IP. Si le serveur ne reconnaît pas la MAC de la carte qui demande une adresse, il en distribue une dynamique.
+
+**4. La vérification.** La MAC enregistrée dans *Services → Dnsmasq DNS & DHCP → Hosts* était la bonne, sans faute de frappe. Mais elle avait été copiée depuis `ipconfig`, au format de Windows, avec des **tirets** (`AA-BB-CC-DD-EE-FF`). Dnsmasq attend des **deux-points** (`aa:bb:cc:dd:ee:ff`). Dans la syntaxe de Dnsmasq, un tiret dans une adresse matérielle sert à indiquer un type de matériel : l'adresse était vraisemblablement mal interprétée.
+
+**5. La correction.** MAC ressaisie au format `aa:bb:cc:dd:ee:ff`, ancien bail supprimé dans *Leases*, puis `ipconfig /release` et `ipconfig /renew` : le poste a reçu `10.0.20.50`, et tous les accès d'administration ont fonctionné.
+
+**6. La preuve dans les journaux.** *Firewall → Log Files → Live View* permet de constater la différence : avec une adresse dynamique, les connexions vers `10.0.10.1:443` apparaissent en **rouge**, bloquées par le refus par défaut ; avec `10.0.20.50`, elles apparaissent en **vert**, avec le libellé de la règle « Admin OPNsense depuis le poste d'administration ». Même poste, même destination : seule l'adresse change.
+
+<!-- Captures à ajouter : Live View avant / après la correction -->
+
+**Leçon :** c'est une erreur **silencieuse** : aucun message, juste une réservation ignorée. Le format attendu d'une donnée compte autant que sa valeur.
+
+---
+
+### 7. Ce que j'ai appris
+
+- **Mesurer plutôt que croire la fiche produit.** Le test de l'interface d'administration a transformé une affirmation de forum en fait établi, avec ses conséquences exactes.
+- **L'étiquette sert à transporter plusieurs VLAN sur un même câble.** Elle est conservée vers les appareils qui gèrent plusieurs VLAN, et retirée vers ceux qui n'en gèrent qu'un.
+- **Ce qui sort et ce qui entre sont deux réglages différents.** *Tagged* / *Untagged* décide de la sortie, le PVID de l'entrée. Un port access a besoin des deux.
+- **OPNsense filtre à l'entrée.** Une règle se pose sur l'interface par laquelle le trafic arrive, et une règle sans interface s'applique partout.
+- **L'écoute choisit les portes, les règles choisissent qui peut les franchir.** Les deux conditions sont nécessaires pour atteindre l'interface d'administration.
+- **Un VLAN isole des appareils, pas forcément l'équipement qui les crée.** La segmentation tient, mais l'administration du switch reste joignable depuis tous les VLAN.
+- **Toujours garder un chemin d'accès qui fonctionne.** Tester le nouvel accès avant de retirer l'ancien, et administrer depuis un port qu'on ne modifie pas.
+- **Un test négatif vaut un test positif.** Vérifier qu'un accès est refusé (`10.0.20.1`, une adresse dynamique du VLAN 20) prouve que le filtrage fonctionne.
+- **Une erreur peut être silencieuse.** Une MAC au mauvais format n'a déclenché aucun message : seuls les tests ont révélé le problème.
+- **Un trou noir n'a qu'un seul membre.** Ajouter un port au VLAN 999 l'aurait transformé en passage vers l'ancien LAN.
+
+---
+
+### 8. Perspectives 🔭
+
 | Évolution | Description | Point d'attention |
 |---|---|---|
-| **Suricata** | IDS (*Intrusion Detection System*, qui détecte et alerte) dans un premier temps, puis IPS (*Intrusion Prevention System*, qui bloque en temps réel) si les performances le permettent | Avec 2 cœurs, la charge CPU est à surveiller avant de passer en IPS |
-| **WireGuard** | VPN pour accéder au homelab à distance de façon sécurisée | Bénéficie de l'AES-NI du processeur et de l'IPv4 fullstack |
-| **Unbound** | Résolveur DNS intégré à OPNsense, utilisé comme serveur amont d'AdGuard/Pi-hole ou comme secours si le nœud Proxmox tombe | Évite que tout l'appartement perde la résolution DNS en cas de panne de Proxmox |
-| **IPv6** | Mise en service de l'IPv6 derrière la Freebox en bridge | Nécessite une délégation de préfixe configurée côté Freebox |
-| **Suppression du contournement `cdce`** | Revenir au pilote `axge` si le bug n° 267514 est corrigé dans une future version de FreeBSD | Vérifier les notes de version d'OPNsense. Le contournement fonctionne bien en attendant |
-| **Passage au 2,5 Gbps** | Exploiter pleinement le débit de la Freebox Pop | Il faudrait faire évoluer ensemble la carte réseau LAN, le switch et le CPU du firewall |
-| **Autorité de certification interne** | Créer une autorité de certification sur OPNsense (*System → Trust*), émettre un certificat pour l'interface web et importer l'autorité dans les postes d'administration | Supprime l'avertissement « Non sécurisé » du navigateur. Le chiffrement est déjà actif : seule l'identité du serveur n'est pas validée automatiquement |
-| **SSH par clé** | Réactiver SSH sur le réseau de management uniquement, authentification par clé ed25519, connexion root et mots de passe interdits | Permet le copier-coller des commandes sans rouvrir de surface d'attaque significative |
-| **Relais mDNS** | Permettre la diffusion depuis un téléphone (Chromecast, AirPlay) vers une TV placée dans un autre VLAN | Ces protocoles fonctionnent uniquement à l'intérieur d'un même réseau : un relais mDNS (plugin OPNsense) est nécessaire pour les faire traverser les VLAN. Inutile pour l'instant |
-| **VPN d'administration** | N'autoriser l'accès à l'administration qu'à travers un tunnel WireGuard, même depuis le LAN | La clé privée, stockée sur le poste, identifie la machine elle-même, et non plus seulement la carte réseau du hub comme le fait la réservation DHCP |
+| **Matrice des flux** | Appliquer dans OPNsense les règles de la section 3.7 : DNS et NTP pour tous les VLAN, accès à Internet, flux entre VLAN | Chapitre Firewall, section 5.9 |
+| **Tests des ports 2 et 3** | Valider les trunks vers Proxmox et l'Archer C7 | Chapitres Proxmox et Wi-Fi |
+| **Isolation des clients Wi-Fi** | Empêcher les clients du SSID invités de communiquer entre eux | Chapitre Wi-Fi |
+| **Switch avec VLAN de management** | Passer à un switch de gamme supérieure, avec VLAN de management configurable et HTTPS | Supprimerait la limite mesurée en section 5.4 |
+| **Procédure de secours documentée** | Décrire et tester une fois l'accès par câble direct sur `em0` (ancienne interface LAN) | Pour ne pas la découvrir le jour d'une panne |
+| **Mise à jour du firmware** | Surveiller la page de support du TL-SG608E (V6) | Aucune mise à jour publiée au moment de la configuration |
